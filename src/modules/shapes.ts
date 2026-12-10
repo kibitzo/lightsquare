@@ -52,7 +52,10 @@ export interface ShapesOptions {
    */
   draw?: boolean;
   /** The name a drawing gets from the keys held down. Default: green, Alt blue, Shift yellow. */
-  nameFor?: (keys: { shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }) => string | undefined;
+  nameFor?: (keys: { shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }, from: Square) => string | undefined;
+  /** A label for each arrow the user has drawn, asked again whenever the drawing changes (a number by order, say).
+   *  `drawn`: all of them, in the order they were drawn. Not asked for the app's own arrows. */
+  labelFor?: (arrow: Arrow, drawn: readonly Arrow[]) => string | undefined;
   /** The user's drawing changed. */
   onDraw?: (drawing: Drawing) => void;
 }
@@ -167,7 +170,9 @@ export function shapes(options: ShapesOptions = {}): Module<Shapes> {
     function render(): void {
       const want = new Map<string, () => SVGElement>();
       for (const c of [...(o.circles ?? []), ...drawn.circles]) want.set(`c ${c.square} ${c.name ?? ""}`, () => circleElement(c));
-      for (const a of [...(o.arrows ?? []), ...drawn.arrows]) {
+      const label = o.labelFor;
+      const mine = label ? drawn.arrows.map((a) => ({ ...a, label: label(a, drawn.arrows) })) : drawn.arrows;
+      for (const a of [...(o.arrows ?? []), ...mine]) {
         if (a.from !== a.to) want.set(`a ${a.from} ${a.to} ${a.name ?? ""} ${a.label ?? ""}`, () => arrowElement(a));
       }
       const aim = preview;
@@ -247,7 +252,7 @@ function attachPen(
     const frame = { left: box.left, top: box.top, size: box.width / 8 };
     const from = squareAt(e, frame);
     if (!from) return;
-    stroke = { ...frame, pointer: e.pointerId, from, over: from, name: nameFor(e) };
+    stroke = { ...frame, pointer: e.pointerId, from, over: from, name: nameFor(e, from) };
     try {
       host.setPointerCapture(e.pointerId);
     } catch {

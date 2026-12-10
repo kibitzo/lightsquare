@@ -230,6 +230,31 @@ describe.each(PROFILES)("modules in $name", (profile) => {
       expect(await page.evaluate(() => (window as unknown as W).drawn.length)).toBe(6);
     });
 
+    it("a drawn arrow's colour can follow its starting square, and its label its order", async () => {
+      await fresh(page, { movable: "white" });
+      await page.evaluate(() => {
+        const w = window as unknown as W;
+        // Red from Black's half, green elsewhere; each colour numbered by itself, from 1.
+        w.A = T.board.use(M.shapes({
+          draw: true,
+          nameFor: (_keys: unknown, from: string) => (Number(from[1]) >= 5 ? "red" : "green"),
+          labelFor: (a: { name?: string }, all: { name?: string }[]) => String(all.filter((x) => x.name === a.name).indexOf(a) + 1),
+        }));
+      });
+      await stroke("e2", "e4");
+      await stroke("d7", "d5");
+      await stroke("g1", "f3");
+      const labels = () => page.evaluate(() => [...document.querySelectorAll(".ls-arrow")].map((g) => `${[...g.classList].find((c) => c.startsWith("ls-arrow-"))} ${g.querySelector("text")?.textContent}`).sort());
+      expect(await labels()).toEqual(["ls-arrow-green 1", "ls-arrow-green 2", "ls-arrow-red 1"]);
+      // What the user drew is what it was: the labels are the board's, not the drawing's.
+      expect(await page.evaluate(() => (window as unknown as W).A.drawing().arrows)).toEqual([
+        { from: "e2", to: "e4", name: "green" }, { from: "d7", to: "d5", name: "red" }, { from: "g1", to: "f3", name: "green" },
+      ]);
+      // Taken off, the others are numbered again.
+      await stroke("e2", "e4");
+      expect(await labels()).toEqual(["ls-arrow-green 1", "ls-arrow-red 1"]);
+    });
+
     it("shows the arrow being drawn, and keeps the browser's menu away only while drawing is on", async () => {
       await fresh(page);
       const result = await page.evaluate(() => {
